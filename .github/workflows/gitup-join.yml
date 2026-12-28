@@ -1,0 +1,23 @@
+name: GitUp join
+on:
+  push:
+    branches: ['gitup-parts-*']
+permissions:
+  contents: write
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts into one file
+        run: |
+          set -e
+          WANT=$(cat .gitup-parts/sha)
+          OUT=$(cat .gitup-parts/out)
+          cat .gitup-parts/p[0-9]* > "$RUNNER_TEMP/joined"
+          GOT=$(git hash-object -w --no-filters "$RUNNER_TEMP/joined")
+          echo "want $WANT got $GOT"
+          test "$GOT" = "$WANT"
+          TREE=$(printf '100644 blob %s\tfile\n' "$GOT" | git mktree)
+          COMMIT=$(git -c user.name=GitUp -c user.email=gitup@users.noreply.github.com commit-tree "$TREE" -m "GitUp joined file")
+          git push origin "$COMMIT:refs/heads/$OUT"
